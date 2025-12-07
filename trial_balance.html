@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8">
+  <title>Hornet Hive Accounting - Trial Balance</title>
+  <link rel="stylesheet" href="main.css">
+
+  <style>
+    .tb-header {
+      text-align: center;
+      margin-bottom: 1rem;
+    }
+    .tb-header h1 {
+      margin: 0;
+      font-size: 1.4rem;
+      font-weight: 600;
+    }
+    .tb-header h2 {
+      margin: 0.1rem 0;
+      font-size: 1.15rem;
+      font-weight: 500;
+    }
+    .tb-header p {
+      margin: 0.1rem 0;
+      color: #6b7280;
+    }
+
+    .table-wrap {
+      margin-top: 0.75rem;
+    }
+
+    table.tb {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+
+    table.tb thead th {
+      border-bottom: 1px solid #111827;
+      padding: 0.35rem 0.35rem;
+      text-align: left;
+    }
+
+    table.tb th:nth-child(2),
+    table.tb th:nth-child(3) {
+      text-align: right;
+      padding-right: 1.5rem;
+    }
+
+    table.tb tbody td {
+      padding: 0.25rem 0.35rem;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    table.tb tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    table.tb td.num {
+      text-align: right;
+      padding-right: 1.5rem;
+      white-space: nowrap;
+    }
+
+    .tb-account-link {
+      color: #111827;
+      text-decoration: none;
+    }
+    .tb-account-link:hover {
+      text-decoration: underline;
+    }
+
+    /* Totals row */
+    tfoot td {
+      padding: 0.35rem 0.35rem 0.15rem;
+    }
+
+    tfoot td.tb-label {
+      text-align: right;
+      font-weight: 600;
+    }
+
+    tfoot td.tb-total {
+      text-align: right;
+      padding-right: 1.5rem;
+    }
+
+    /* Double underline only under the numbers themselves */
+    tfoot td.tb-total span {
+      display: inline-block;
+      padding: 0 0.15rem;
+      border-bottom: 3px double #000;
+    }
+
+    .tb-msg {
+      margin-top: 0.5rem;
+      font-size: 0.9rem;
+      text-align: right;
+    }
+    .tb-msg.tb-ok {
+      color: #15803d;
+    }
+    .tb-msg.tb-warn {
+      color: #b91c1c;
+      font-weight: 600;
+    }
+  </style>
+</head>
+
+<body class="has-sidebar">
+<header class="topbar">
+  <div class="datetime" id="dateTime"></div>
+  <div class="user">
+    <img id="userAvatar" src="profile.png" alt="User">
+    <span id="userName"></span>
+  </div>
+</header>
+
+<script>
+  const name = localStorage.getItem('username') || 'User';
+  const el = document.getElementById('userName');
+  if (el) el.textContent = name;
+
+  function updateClock() {
+    const now = new Date();
+    const options = {
+      weekday:'short', year:'numeric', month:'short', day:'numeric',
+      hour:'2-digit', minute:'2-digit', second:'2-digit'
+    };
+    document.getElementById('dateTime').textContent =
+      now.toLocaleString(undefined, options);
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+</script>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="HHAlogo.jpg" alt="HHA Logo"><span>HHA</span>
+    </div>
+    <ul class="nav">
+     <li><a href="Dashboard.html" >Dashboard</a></li>
+      <li><a href="ChartOfAccounts.html">Chart of Accounts</a></li>
+      <li><a href="journal.html">Journalize</a></li>
+      <li><a href="trial_balance.html"aria-current="page">Trial Balance</a></li>
+      <li><a href="income_statement.html">Income Statement</a></li>
+      <li><a href="balance_sheet.html">Balance Sheet</a></li>
+      <li><a href="retained_earnings.html">Statement of Retained Earnings</a></li>
+      <li><a href="Messages.html">Messages</a></li>
+      <li><a href="Reports.html">Reports</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <button class="btn" id="logoutBtn">Logout</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="tb-header">
+      <h1>Hornet Hive Accounting</h1>
+      <h2>Trial Balance</h2>
+      <p id="tbAsOf">As of</p>
+    </div>
+
+    <div class="table-wrap">
+      <table class="tb">
+        <thead>
+          <tr>
+            <th>Account</th>
+            <th>Debit</th>
+            <th>Credit</th>
+          </tr>
+        </thead>
+        <tbody id="tbBody">
+          <tr><td colspan="3" style="text-align:center;">Loading…</td></tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td class="tb-label">Totals</td>
+            <td id="tbTotalDebit" class="tb-total num"></td>
+            <td id="tbTotalCredit" class="tb-total num"></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div id="tbMessage" class="tb-msg"></div>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
+<script src="trial_balance.js"></script>
+<script>
+  document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+    try {
+      if (window.supabaseClient?.auth) {
+        await window.supabaseClient.auth.signOut();
+      }
+    } catch(e){}
+    localStorage.removeItem('username');
+    location.href = 'HornetHiveLogin.html';
+  });
+</script>
+
+<style>
+  #helpBtn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0a58ca;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 50px;
+    cursor: pointer;
+    border: none;
+    font-size: 15px;
+    z-index: 1100;
+    box-shadow: 0 2px 6px rgba(0,0,0,.25);
+  }
+
+  #helpOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    align-items: center;
+    justify-content: center;
+    z-index: 1200;
+  }
+  #helpOverlay.show { display: flex; }
+
+  .help-card {
+    background: #fff;
+    width: 90%;
+    max-width: 750px;
+    border-radius: 12px;
+    padding: 1.4rem 1.75rem;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  .help-card h2 { margin-top: 0; }
+  .help-topic { margin-bottom: 1.2rem; }
+  .help-topic h3 { margin-bottom: 0.4rem; color: #0a58ca; }
+</style>
+
+<button id="helpBtn">Help</button>
+
+<div id="helpOverlay">
+  <div class="help-card">
+    <button id="closeHelp" style="float:right; cursor:pointer;">Close ✕</button>
+    <h2>Help & Documentation</h2>
+
+    <div class="help-topic">
+      <h3>Financial Ratios</h3>
+      <p>Used to evaluate performance and financial health. Includes liquidity ratios (current ratio), profitability ratios (net profit margin), and solvency ratios (debt-to-equity).</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Accounts</h3>
+      <p>Individual record categories that track increases and decreases in assets, liabilities, equity, revenue, and expenses.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Chart of Accounts</h3>
+      <p>A structured list of all accounts in the system. Organized by type and number. Used as the foundation for all financial recordkeeping.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Balance Sheet</h3>
+      <p>A financial statement showing assets, liabilities, and equity at a specific point in time. Follows: Assets = Liabilities + Equity.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Event Logs</h3>
+      <p>Tracks actions taken by users such as logins, account changes, journal entries, and administrative updates for auditability.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Income Statement</h3>
+      <p>Shows revenues and expenses over a period of time, resulting in net income or net loss.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Journals</h3>
+      <p>The first place transactions are recorded. Each journal entry includes debits and credits to the relevant accounts.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Ledgers</h3>
+      <p>Contains all transactions for a single account. Shows running balances and is used to prepare financial statements.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Retained Earnings</h3>
+      <p>Cumulative net income kept in the business after dividends are paid. Updated at the end of each accounting period.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Trial Balance</h3>
+      <p>A report listing all ending account balances to ensure total debits equal total credits. Helps identify recording errors.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Users</h3>
+      <p>Administrators and staff who have access to the system. Permissions determine who may view, edit, or approve entries.</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const helpBtn = document.getElementById('helpBtn');
+  const helpOverlay = document.getElementById('helpOverlay');
+  const closeHelp = document.getElementById('closeHelp');
+
+  helpBtn.addEventListener('click', () => helpOverlay.classList.add('show'));
+  closeHelp.addEventListener('click', () => helpOverlay.classList.remove('show'));
+
+  helpOverlay.addEventListener('click', (e) => {
+    if (e.target === helpOverlay) helpOverlay.classList.remove('show');
+  });
+</script>
+
+</body>
+</html>

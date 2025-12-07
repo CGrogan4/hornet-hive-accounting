@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hornet Hive Accounting - Income Statement</title>
+  <link rel="stylesheet" href="main.css">
+
+  <style>
+    body.has-sidebar {
+      font-family: Arial, sans-serif;
+      color: #111827;
+      background: #f9fafb;
+    }
+    .main {
+      padding: 2rem;
+    }
+    .header {
+      text-align: center;
+      margin-bottom: 1.5rem;
+    }
+    .header h1 {
+      margin: 0;
+      font-size: 1.75rem;
+    }
+    .header h2 {
+      margin: 0.25rem 0;
+      font-size: 1.25rem;
+      font-weight: 500;
+    }
+    table {
+      width: 70%;
+      margin: 0 auto;
+      border-collapse: collapse;
+      background: #fff;
+    }
+    td {
+      padding: 6px 10px;
+      vertical-align: bottom;
+    }
+    .is-section {
+      font-weight: 600;
+      padding-left: 0; /* Align section titles left */
+      padding-top: 0.5rem;
+    }
+    .is-label {
+      padding-left: 2rem; /* Indent account names */
+      white-space: pre;   /* Preserve spaces from JS */
+    }
+    .is-amount {
+      text-align: right;
+      padding-right: 2rem;
+    }
+    .amt {
+      display: inline-block;
+      padding: 0 2px 1px 2px;
+    }
+    .amt.single-underline {
+      border-bottom: 1px solid #111827;
+    }
+    .amt.double-underline {
+      border-bottom: 3px double #111827;
+    }
+    .brand {
+      font-weight: bold;
+      font-size: 1.25rem;
+    }
+  </style>
+</head>
+
+<body class="has-sidebar">
+<header class="topbar">
+  <div class="datetime" id="dateTime"></div>
+  <div class="user">
+    <img id="userAvatar" src="profile.png" alt="User">
+    <span id="userName"></span>
+  </div>
+</header>
+
+<script>
+  const name = localStorage.getItem('username') || 'User';
+  const el = document.getElementById('userName');
+  if (el) el.textContent = name;
+  function updateClock(){
+    const now = new Date();
+    const options = { weekday:'short', year:'numeric', month:'short', day:'numeric',
+                      hour:'2-digit', minute:'2-digit', second:'2-digit' };
+    document.getElementById('dateTime').textContent = now.toLocaleString(undefined, options);
+  }
+  updateClock(); setInterval(updateClock,1000);
+</script>
+
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <img src="HHAlogo.jpg" alt="HHA Logo" style="width:28px;vertical-align:middle;margin-right:6px;">HHA
+    </div>
+    <ul class="nav">
+     <li><a href="Dashboard.html" >Dashboard</a></li>
+      <li><a href="ChartOfAccounts.html">Chart of Accounts</a></li>
+      <li><a href="journal.html">Journalize</a></li>
+      <li><a href="trial_balance.html">Trial Balance</a></li>
+      <li><a href="income_statement.html" aria-current="page">Income Statement</a></li>
+      <li><a href="balance_sheet.html">Balance Sheet</a></li>
+      <li><a href="retained_earnings.html">Statement of Retained Earnings</a></li>
+      <li><a href="Messages.html">Messages</a></li>
+      <li><a href="Reports.html">Reports</a></li>
+    </ul>
+    <div class="sidebar-footer">
+      <button class="btn" id="logoutBtn">Logout</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div class="header">
+      <h1>Hornet Hive Accounting</h1>
+      <h2>Income Statement</h2>
+      <p id="periodLine">For the Year Ended</p>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <tbody id="incomeBody">
+          <tr><td colspan="2" style="text-align:center;">Loading...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
+<script src="notify.js"></script>
+
+<script>
+// income_statement.js (final integrated version)
+
+const db = window.supabaseClient;
+
+function fmt(amount) {
+  const n = Number(amount || 0);
+  return n.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+}
+
+function addRow(tbody, label, amount, opts = {}) {
+  const tr = document.createElement("tr");
+  const tdLabel = document.createElement("td");
+  tdLabel.className = opts.section ? "is-section" : "is-label";
+  tdLabel.textContent = label || "";
+  if (opts.bold) tdLabel.style.fontWeight = "bold";
+  tr.appendChild(tdLabel);
+
+  const tdAmount = document.createElement("td");
+  tdAmount.className = "is-amount";
+  if (amount != null) {
+    const span = document.createElement("span");
+    span.className = "amt";
+    if (opts.underline === "single") span.classList.add("single-underline");
+    if (opts.underline === "double") span.classList.add("double-underline");
+    const displayAmt = opts.showDollar ? "$" + fmt(amount) : fmt(amount);
+    span.textContent = displayAmt;
+    tdAmount.appendChild(span);
+  }
+  tr.appendChild(tdAmount);
+  tbody.appendChild(tr);
+}
+
+async function getAccountData() {
+  try {
+    const { data, error } = await db
+      .from("v_account_balances")
+      .select("account_number, account_name, account_category, computed_balance")
+      .order("account_number", { ascending: true });
+    if (!error && data && data.length) {
+      return data.map(r => ({
+        account_number: r.account_number,
+        account_name: r.account_name,
+        account_category: r.account_category,
+        balance: r.computed_balance
+      }));
+    }
+  } catch {}
+  const { data } = await db
+    .from("accounts")
+    .select("account_number, account_name, account_category, balance, is_active")
+    .order("account_number", { ascending: true });
+  return (data || []).filter(r => r.is_active !== false);
+}
+
+async function buildIncomeStatement() {
+  const periodLine = document.getElementById("periodLine");
+  const body = document.getElementById("incomeBody");
+
+  const now = new Date();
+  const endStr = now.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "long",
+    day: "numeric"
+  });
+  periodLine.textContent = `For the Year Ended ${endStr}`;
+
+  body.innerHTML = "";
+
+  let rows;
+  try { rows = await getAccountData(); } 
+  catch { addRow(body, "Error loading income statement", null); return; }
+
+  if (!rows || !rows.length) { addRow(body, "No data available.", null); return; }
+
+  const revenues = rows.filter(r => (r.account_category || "").toLowerCase() === "revenue");
+  const expenses = rows.filter(r => (r.account_category || "").toLowerCase() === "expense");
+
+  // Revenues
+  addRow(body, "Revenues", null, { section: true });
+  let totalRevenue = 0;
+  revenues.forEach((r, idx) => {
+    const isFirst = idx === 0;
+    const isLast = idx === revenues.length - 1;
+    const amt = Number(r.balance || 0);
+    totalRevenue += amt;
+    addRow(body, "     " + r.account_name, amt, {
+      underline: isLast ? "single" : null,
+      showDollar: isFirst
+    });
+  });
+  addRow(body, "Total Revenues", totalRevenue, { underline: "single" });
+  addRow(body, "", null);
+
+  // Expenses
+  addRow(body, "Expenses", null, { section: true });
+  let totalExpenses = 0;
+  expenses.forEach((r, idx) => {
+    const isLast = idx === expenses.length - 1;
+    const amt = Number(r.balance || 0);
+    totalExpenses += amt;
+    addRow(body, "     " + r.account_name, amt, {
+      underline: isLast ? "single" : null
+    });
+  });
+  addRow(body, "Total Expenses", totalExpenses, { underline: "single" });
+  addRow(body, "", null);
+
+  // Net Income
+  const netIncome = totalRevenue - totalExpenses;
+  addRow(body, "Net Income", netIncome, {
+    underline: "double",
+    showDollar: true,
+    bold: true
+  });
+}
+
+document.addEventListener("DOMContentLoaded", buildIncomeStatement);
+</script>
+
+<script>
+document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+  try { if (window.supabaseClient?.auth) await window.supabaseClient.auth.signOut(); } catch(e){}
+  localStorage.removeItem('username');
+  location.href = 'HornetHiveLogin.html';
+});
+</script>
+
+<style>
+  #helpBtn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0a58ca;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 50px;
+    cursor: pointer;
+    border: none;
+    font-size: 15px;
+    z-index: 1100;
+    box-shadow: 0 2px 6px rgba(0,0,0,.25);
+  }
+
+  #helpOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    align-items: center;
+    justify-content: center;
+    z-index: 1200;
+  }
+  #helpOverlay.show { display: flex; }
+
+  .help-card {
+    background: #fff;
+    width: 90%;
+    max-width: 750px;
+    border-radius: 12px;
+    padding: 1.4rem 1.75rem;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  .help-card h2 { margin-top: 0; }
+  .help-topic { margin-bottom: 1.2rem; }
+  .help-topic h3 { margin-bottom: 0.4rem; color: #0a58ca; }
+</style>
+
+<button id="helpBtn">Help</button>
+
+<div id="helpOverlay">
+  <div class="help-card">
+    <button id="closeHelp" style="float:right; cursor:pointer;">Close ✕</button>
+    <h2>Help & Documentation</h2>
+
+    <div class="help-topic">
+      <h3>Financial Ratios</h3>
+      <p>Used to evaluate performance and financial health. Includes liquidity ratios (current ratio), profitability ratios (net profit margin), and solvency ratios (debt-to-equity).</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Accounts</h3>
+      <p>Individual record categories that track increases and decreases in assets, liabilities, equity, revenue, and expenses.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Chart of Accounts</h3>
+      <p>A structured list of all accounts in the system. Organized by type and number. Used as the foundation for all financial recordkeeping.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Balance Sheet</h3>
+      <p>A financial statement showing assets, liabilities, and equity at a specific point in time. Follows: Assets = Liabilities + Equity.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Event Logs</h3>
+      <p>Tracks actions taken by users such as logins, account changes, journal entries, and administrative updates for auditability.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Income Statement</h3>
+      <p>Shows revenues and expenses over a period of time, resulting in net income or net loss.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Journals</h3>
+      <p>The first place transactions are recorded. Each journal entry includes debits and credits to the relevant accounts.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Ledgers</h3>
+      <p>Contains all transactions for a single account. Shows running balances and is used to prepare financial statements.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Retained Earnings</h3>
+      <p>Cumulative net income kept in the business after dividends are paid. Updated at the end of each accounting period.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Trial Balance</h3>
+      <p>A report listing all ending account balances to ensure total debits equal total credits. Helps identify recording errors.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Users</h3>
+      <p>Administrators and staff who have access to the system. Permissions determine who may view, edit, or approve entries.</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const helpBtn = document.getElementById('helpBtn');
+  const helpOverlay = document.getElementById('helpOverlay');
+  const closeHelp = document.getElementById('closeHelp');
+
+  helpBtn.addEventListener('click', () => helpOverlay.classList.add('show'));
+  closeHelp.addEventListener('click', () => helpOverlay.classList.remove('show'));
+
+  helpOverlay.addEventListener('click', (e) => {
+    if (e.target === helpOverlay) helpOverlay.classList.remove('show');
+  });
+</script>
+
+</body>
+</html>

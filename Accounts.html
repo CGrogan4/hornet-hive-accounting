@@ -1,0 +1,265 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="UTF-8">
+    <title>Hornet Hive Accounting - Users</title>
+    <link rel="stylesheet" href="main.css">
+    <link rel="stylesheet" href="users.css">
+</head>
+
+<body class="has-sidebar">
+    <header class="topbar">
+        <div class="datetime" id="dateTime"></div>
+        <div class="user">
+            <img id="userAvatar" src="profile.png" alt="User">
+            <span id="userName"></span>
+        </div>
+    </header>
+
+    <script>
+        const name = localStorage.getItem('first_name') || 'User';
+        const el = document.getElementById('userName');
+        if (el) el.textContent = name;
+
+        function updateClock() {
+            const now = new Date();
+            const options = {
+                weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            };
+            document.getElementById('dateTime').textContent = now.toLocaleString(undefined, options);
+        }
+        updateClock(); setInterval(updateClock, 1000);
+    </script>
+
+    <div class="app">
+        <!-- ADMIN SIDEBAR -->
+        <aside class="sidebar">
+            <div class="brand">
+                <img src="HHAlogo.jpg" alt="HHA Logo"><span>HHA</span>
+            </div>
+            <ul class="nav">
+                <li><a href="AdminDashboard.html">Dashboard</a></li>
+                <li><a href="AdminChartOfAccounts.html">Chart of Accounts</a></li>
+                <li><a href="Accounts.html" aria-current="page">Accounts</a></li>
+                <li><a href="Users.html">Users</a></li>
+                <li><a href="EventLogs.html">Event Logs</a></li>
+            </ul>
+            <div class="sidebar-footer"><button class="btn" id="logoutBtn">Logout</button></div>
+        </aside>
+
+        <main class="main">
+            <form id="accountForm" class="card">
+                <label>Account Name: <input type="text" name="accountName" required /></label>
+                <label> Account Number:<input type="text" name="accountNumber" pattern="^[0-9]{2,}$" required title="Enter at least two digits, numbers only" /></label>
+                <label>Description: <textarea name="description" required></textarea></label>
+                <label> Normal Side:
+                    <select name="normalSide" required>
+                        <option value="debit">Debit</option>
+                        <option value="credit">Credit</option>
+                    </select>
+                </label>
+                <label>Category: <input type="text" name="category" required /></label>
+                <label>Subcategory: <input type="text" name="subcategory" required /></label>
+                <label>Initial Balance: <input type="number" step="0.01" name="initialBalance" required /></label>
+                <label>Debit: <input type="number" step="0.01" name="debit" required /></label>
+                <label>Credit: <input type="number" step="0.01" name="credit" required /></label>
+                <label>Balance: <input type="number" step="0.01" name="balance" required /></label>
+                <label>Date Added: <input type="datetime-local" name="dateAdded" required /></label>
+                <label>User ID: <input type="text" name="userId" required /></label>
+                <label>Order: <input type="text" name="order" required /></label>
+                <label>
+                    Statement:
+                    <select name="statement" required>
+                        <option value="IS">Income Statement</option>
+                        <option value="BS">Balance Sheet</option>
+                        <option value="RE">Retained Earnings</option>
+                    </select>
+                </label>
+                <label>Comment: <textarea name="comment"></textarea></label>
+
+                <div class="form-actions">
+                    <button type="submit">Save Account</button>
+                </div>
+            </form>
+        </main>
+
+        <script type="module">
+            const { createClient } = supabase;
+            const supabaseClient = createClient(
+                "https://rsthdogcmqwcdbqppsrm.supabase.co",
+                "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            );
+
+            const form = document.getElementById("accountForm");
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const formData = new FormData(form);
+                const accountData = Object.fromEntries(formData.entries());
+
+                // Check for duplicate accountName or accountNumber
+                const { data: existing, error: checkError } = await supabaseClient
+                    .from("accounts")
+                    .select("accountName, accountNumber")
+                    .or(`accountName.eq.${accountData.accountName},accountNumber.eq.${accountData.accountNumber}`);
+
+                if (checkError) {
+                    alert("Error checking for duplicates: " + checkError.message);
+                    return;
+                }
+
+                if (existing.length > 0) {
+                    alert("An account with this name or number already exists.");
+                    return;
+                }
+
+                // Insert new account
+                const { error: insertError } = await supabaseClient
+                    .from("accounts")
+                    .insert([accountData]);
+
+                if (insertError) {
+                    alert("Error saving account: " + insertError.message);
+                } else {
+                    alert("Account saved successfully!");
+                    form.reset();
+                }
+            });
+        </script>
+    </div>
+
+    <script>
+        // Logout functionality
+    document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+        try { 
+        if (window.supabaseClient?.auth) await window.supabaseClient.auth.signOut(); 
+        } catch(e){}
+        localStorage.removeItem('username');
+        location.href = 'HornetHiveLogin.html';
+    });
+    </script>
+
+<style>
+  #helpBtn {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #0a58ca;
+    color: #fff;
+    padding: 10px 14px;
+    border-radius: 50px;
+    cursor: pointer;
+    border: none;
+    font-size: 15px;
+    z-index: 1100;
+    box-shadow: 0 2px 6px rgba(0,0,0,.25);
+  }
+
+  #helpOverlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    align-items: center;
+    justify-content: center;
+    z-index: 1200;
+  }
+  #helpOverlay.show { display: flex; }
+
+  .help-card {
+    background: #fff;
+    width: 90%;
+    max-width: 750px;
+    border-radius: 12px;
+    padding: 1.4rem 1.75rem;
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  .help-card h2 { margin-top: 0; }
+  .help-topic { margin-bottom: 1.2rem; }
+  .help-topic h3 { margin-bottom: 0.4rem; color: #0a58ca; }
+</style>
+
+<button id="helpBtn">Help</button>
+
+<div id="helpOverlay">
+  <div class="help-card">
+    <button id="closeHelp" style="float:right; cursor:pointer;">Close ✕</button>
+    <h2>Help & Documentation</h2>
+
+    <div class="help-topic">
+      <h3>Financial Ratios</h3>
+      <p>Used to evaluate performance and financial health. Includes liquidity ratios (current ratio), profitability ratios (net profit margin), and solvency ratios (debt-to-equity).</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Accounts</h3>
+      <p>Individual record categories that track increases and decreases in assets, liabilities, equity, revenue, and expenses.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Chart of Accounts</h3>
+      <p>A structured list of all accounts in the system. Organized by type and number. Used as the foundation for all financial recordkeeping.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Balance Sheet</h3>
+      <p>A financial statement showing assets, liabilities, and equity at a specific point in time. Follows: Assets = Liabilities + Equity.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Event Logs</h3>
+      <p>Tracks actions taken by users such as logins, account changes, journal entries, and administrative updates for auditability.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Income Statement</h3>
+      <p>Shows revenues and expenses over a period of time, resulting in net income or net loss.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Journals</h3>
+      <p>The first place transactions are recorded. Each journal entry includes debits and credits to the relevant accounts.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Ledgers</h3>
+      <p>Contains all transactions for a single account. Shows running balances and is used to prepare financial statements.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Retained Earnings</h3>
+      <p>Cumulative net income kept in the business after dividends are paid. Updated at the end of each accounting period.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Trial Balance</h3>
+      <p>A report listing all ending account balances to ensure total debits equal total credits. Helps identify recording errors.</p>
+    </div>
+
+    <div class="help-topic">
+      <h3>Users</h3>
+      <p>Administrators and staff who have access to the system. Permissions determine who may view, edit, or approve entries.</p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const helpBtn = document.getElementById('helpBtn');
+  const helpOverlay = document.getElementById('helpOverlay');
+  const closeHelp = document.getElementById('closeHelp');
+
+  helpBtn.addEventListener('click', () => helpOverlay.classList.add('show'));
+  closeHelp.addEventListener('click', () => helpOverlay.classList.remove('show'));
+
+  helpOverlay.addEventListener('click', (e) => {
+    if (e.target === helpOverlay) helpOverlay.classList.remove('show');
+  });
+</script>
+
+</body>
+</html>
